@@ -1,0 +1,38 @@
+name: build-pubg47
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build arm64 dylib
+        run: |
+          set -e
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          echo "SDK=$SDK"
+          xcrun --sdk iphoneos clang++ -target arm64-apple-ios14.0 -isysroot "$SDK" \
+            -std=c++17 -fobjc-arc -O2 -dynamiclib \
+            -install_name @executable_path/Frameworks/pubg47.dylib \
+            -framework UIKit -framework QuartzCore -framework Foundation \
+            Tweak.mm -o pubg47.dylib
+          file pubg47.dylib
+          otool -L pubg47.dylib
+
+      - name: Pack artifact
+        run: |
+          set -e
+          mkdir -p dist
+          cp pubg47.dylib inject.py dist/
+          (cd dist && zip -r ../pubg47_gorilla_artifact.zip .)
+          ls -la pubg47_gorilla_artifact.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pubg47_gorilla_artifact
+          path: pubg47_gorilla_artifact.zip
+          if-no-files-found: error
