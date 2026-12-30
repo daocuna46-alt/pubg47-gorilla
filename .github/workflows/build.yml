@@ -33,7 +33,7 @@ jobs:
           clang++ -target arm64-apple-ios14.0 -isysroot "$SDK" \
             -std=c++17 -fobjc-arc -O2 -dynamiclib -fuse-ld=lld \
             -install_name @executable_path/Frameworks/pubg47.dylib \
-            -framework UIKit -framework QuartzCore -framework Foundation \
+            -framework UIKit -framework QuartzCore -framework CoreGraphics -framework Foundation \
             Tweak.mm -o pubg47.dylib
           file pubg47.dylib
           llvm-objdump --macho --dylibs-used pubg47.dylib || true
