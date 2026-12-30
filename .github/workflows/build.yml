@@ -6,22 +6,37 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: |
+          set -e
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld file zip
+          clang++ --version
+          ld64.lld --version || true
+
+      - name: Fetch iPhoneOS SDK
+        run: |
+          set -e
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git sdks
+          cd sdks
+          git sparse-checkout set iPhoneOS16.5.sdk
+          du -sh iPhoneOS16.5.sdk
 
       - name: Build arm64 dylib
         run: |
           set -e
-          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
-          echo "SDK=$SDK"
-          xcrun --sdk iphoneos clang++ -target arm64-apple-ios14.0 -isysroot "$SDK" \
-            -std=c++17 -fobjc-arc -O2 -dynamiclib \
+          SDK="$PWD/sdks/iPhoneOS16.5.sdk"
+          clang++ -target arm64-apple-ios14.0 -isysroot "$SDK" \
+            -std=c++17 -fobjc-arc -O2 -dynamiclib -fuse-ld=lld \
             -install_name @executable_path/Frameworks/pubg47.dylib \
             -framework UIKit -framework QuartzCore -framework Foundation \
             Tweak.mm -o pubg47.dylib
           file pubg47.dylib
-          otool -L pubg47.dylib
+          llvm-objdump --macho --dylibs-used pubg47.dylib || true
 
       - name: Pack artifact
         run: |
