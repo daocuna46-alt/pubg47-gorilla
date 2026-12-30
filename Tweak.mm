@@ -11,7 +11,6 @@
 #import <string.h>
 #import <dispatch/dispatch.h>
 
-// vm_read_overwrite / vm_write / vm_protect đã có trong mach/vm_map.h (mach.h kéo vào)
 #ifndef VM_PROT_READ
 #define VM_PROT_READ 1
 #endif
@@ -61,7 +60,7 @@ static int gSnapN;
 static V3 gCamLoc; static Rot gCamRot; static float gCamFov = 90.f;
 static uintptr_t gLocalCtrl;
 static os_unfair_lock gLock = OS_UNFAIR_LOCK_INIT;
-static uintptr_t gSlot;                 // địa chỉ ô nhớ chứa con trỏ GWorld
+static uintptr_t gSlot;
 static bool gEsp = true, gBox = true, gLine = true, gHpBar = true, gDistTag = true, gAim = false;
 static float gMaxDist = 300.f, gAimFov = 90.f;
 
@@ -84,7 +83,6 @@ static inline bool wrf(uintptr_t a, float v) {
     return vm_write(mach_task_self(), (vm_address_t)a, (vm_address_t)&v, sizeof(v)) == KERN_SUCCESS;
 }
 
-// ---------- dò GWorld trong vùng ghi được của các image ----------
 static bool validWorld(uintptr_t w) {
     if (w < 0x100000000ULL || (w & 7)) return false;
     uintptr_t lv = P(R<uintptr_t>(w + W_PERSISTENT_LEVEL));
@@ -144,7 +142,6 @@ static void findWorldSlot(void) {
     free(buf);
 }
 
-// ---------- quét player + camera 20Hz ----------
 static void scanTick(void) {
     static int skip = 0;
     uintptr_t w = gSlot ? P(R<uintptr_t>(gSlot)) : 0;
@@ -162,7 +159,6 @@ static void scanTick(void) {
     if (arr < 0x100000000ULL || cnt <= 0) return;
     if (cnt > 64) cnt = 64;
 
-    // pawn local là pawn có Controller != NULL trên client
     uintptr_t lctrl = 0; int myCamp = -1;
     for (int i = 0; i < cnt && !lctrl; i++) {
         uintptr_t ps = P(R<uintptr_t>(arr + (uintptr_t)i * 8));
@@ -215,7 +211,6 @@ static void scanTick(void) {
     os_unfair_lock_unlock(&gLock);
 }
 
-// ---------- chiếu world -> màn hình (pinhole, FOV ngang của UE) ----------
 static bool w2s(V3 pt, V3 cam, Rot r, float fovDeg, CGSize sz, CGPoint *o) {
     float yaw = r.yaw * 0.017453292f, pit = r.pitch * 0.017453292f;
     float cy = cosf(yaw), sy = sinf(yaw), cp = cosf(pit), sp = sinf(pit);
@@ -236,7 +231,6 @@ static bool w2s(V3 pt, V3 cam, Rot r, float fovDeg, CGSize sz, CGPoint *o) {
     return true;
 }
 
-// ---------- aim: ghi thẳng ControlRotation (Controller + 0x4e0) ----------
 static void aimAt(V3 tgt) {
     uintptr_t ctrl = gLocalCtrl;
     if (!ctrl) return;
@@ -248,11 +242,10 @@ static void aimAt(V3 tgt) {
     float flat = sqrtf(dx*dx + dy*dy);
     if (flat < 1.f) return;
     const float D = 57.2957795f;
-    wrf(ctrl + CTRL_CONTROL_ROT,     atan2f(dz, flat) * D); // pitch, dương = ngẩng
-    wrf(ctrl + CTRL_CONTROL_ROT + 4, atan2f(dy, dx)   * D); // yaw
+    wrf(ctrl + CTRL_CONTROL_ROT,     atan2f(dz, flat) * D);
+    wrf(ctrl + CTRL_CONTROL_ROT + 4, atan2f(dy, dx)   * D);
 }
 
-// ---------- phần 3: UI ----------
 @interface Act : NSObject
 @property (nonatomic, copy) void (^fn)(id sender);
 @end
@@ -272,7 +265,7 @@ static char kActKey, kDragKey;
         CGPoint q = [self convertPoint:p toView:h];
         if ([h pointInside:q withEvent:e]) return [super hitTest:p withEvent:e];
     }
-    return nil; // xuyên qua xuống game
+    return nil;
 }
 @end
 
@@ -353,11 +346,15 @@ static UIView *buildPanel(CGFloat W) {
     p.clipsToBounds = YES;
     UIColor *ac = [UIColor colorWithRed:1.0 green:0.55 blue:0.08 alpha:1];
 
+    UIView *cv = p.contentView;
+    cv.backgroundColor = UIColor.clearColor;
+
     UIView *head = [[UIView alloc] initWithFrame:CGRectMake(0, 0, W, 42)];
     UILabel *ttl = mkLab(@"● gorilla 4.7  ·  kéo", 13, ac, UIFontWeightBold);
     ttl.frame = CGRectMake(16, 11, W - 32, 20);
     [head addSubview:ttl];
-    [p addSubview:head];
+    [cv addSubview:head];
+
     Act *dr = [Act new];
     __weak UIView *pweak = p;
     dr.fn = ^(id s) {
@@ -377,7 +374,7 @@ static UIView *buildPanel(CGFloat W) {
     for (int i = 0; i < 6; i++) {
         UILabel *l = mkLab([NSString stringWithUTF8String:tNames[i]], 13, UIColor.whiteColor, UIFontWeightSemibold);
         l.frame = CGRectMake(16, y, W - 90, 30);
-        [p addSubview:l];
+        [cv addSubview:l];
         UISwitch *sw = [[UISwitch alloc] initWithFrame:CGRectMake(W - 16 - 51, y - 3, 51, 31)];
         sw.onTintColor = ac; sw.on = *tFlags[i];
         bool *f = tFlags[i];
@@ -385,7 +382,7 @@ static UIView *buildPanel(CGFloat W) {
         a.fn = ^(id s) { *f = ((UISwitch *)s).isOn; };
         [sw addTarget:a action:@selector(fire:) forControlEvents:UIControlEventValueChanged];
         objc_setAssociatedObject(sw, &kActKey, a, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        [p addSubview:sw];
+        [cv addSubview:sw];
         y += 38;
     }
     struct Sl { const char *name; float mn, mx; float *dst; const char *unit; };
@@ -394,11 +391,11 @@ static UIView *buildPanel(CGFloat W) {
     for (int i = 0; i < 2; i++) {
         Sl &d = sls[i];
         UILabel *l = mkLab([NSString stringWithUTF8String:d.name], 12, [UIColor colorWithWhite:1 alpha:0.8], UIFontWeightMedium);
-        l.frame = CGRectMake(16, y, 170, 16); [p addSubview:l];
+        l.frame = CGRectMake(16, y, 170, 16); [cv addSubview:l];
         UILabel *v = mkLab(@"", 12, ac, UIFontWeightBold);
         v.frame = CGRectMake(W - 92, y, 76, 16); v.textAlignment = NSTextAlignmentRight;
         v.text = [NSString stringWithFormat:@"%.0f%s", *d.dst, d.unit];
-        [p addSubview:v];
+        [cv addSubview:v];
         UISlider *s = [[UISlider alloc] initWithFrame:CGRectMake(16, y + 18, W - 32, 28)];
         s.minimumValue = d.mn; s.maximumValue = d.mx; s.value = *d.dst;
         s.minimumTrackTintColor = ac;
@@ -411,7 +408,7 @@ static UIView *buildPanel(CGFloat W) {
         };
         [s addTarget:a action:@selector(fire:) forControlEvents:UIControlEventValueChanged];
         objc_setAssociatedObject(s, &kActKey, a, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        [p addSubview:s];
+        [cv addSubview:s];
         y += 56;
     }
     p.frame = CGRectMake(0, 0, W, y + 8);
