@@ -63,6 +63,8 @@ static os_unfair_lock gLock = OS_UNFAIR_LOCK_INIT;
 static uintptr_t gSlot;
 static bool gEsp = true, gBox = true, gLine = true, gHpBar = true, gDistTag = true, gAim = false;
 static float gMaxDist = 300.f, gAimFov = 90.f;
+static const CGFloat kTopLevel = 1000000.f;
+static UIWindow *gKeyWin;
 
 static inline uintptr_t P(uintptr_t v) { return v & 0x0000FFFFFFFFFFFFULL; }
 
@@ -420,7 +422,10 @@ static __weak EspView *gEspView;
 @interface Driver : NSObject
 @end
 @implementation Driver
-- (void)tick:(CADisplayLink *)l { [gEspView setNeedsDisplay]; }
+- (void)tick:(CADisplayLink *)l {
+    if (gKeyWin && gKeyWin.windowLevel < kTopLevel) gKeyWin.windowLevel = kTopLevel;
+    [gEspView setNeedsDisplay];
+}
 @end
 
 @interface Boot : NSObject
@@ -436,7 +441,7 @@ static __weak EspView *gEspView;
     }
     UIWindow *w = [[UIWindow alloc] initWithWindowScene:sc];
     w.frame = sc.coordinateSpace.bounds;
-    w.windowLevel = UIWindowLevelAlert + 20;
+    w.windowLevel = kTopLevel;
     w.backgroundColor = UIColor.clearColor;
     HoleView *root = [[HoleView alloc] initWithFrame:w.bounds];
     root.backgroundColor = UIColor.clearColor;
@@ -449,6 +454,7 @@ static __weak EspView *gEspView;
     const CGFloat PW = 252;
     UIView *panel = buildPanel(PW);
     panel.center = CGPointMake(w.bounds.size.width - PW * 0.5f - 14, 210);
+    panel.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleBottomMargin;
     panel.hidden = YES;
     [root addSubview:panel];
 
@@ -476,9 +482,10 @@ static __weak EspView *gEspView;
     vc.view = root;
     w.rootViewController = vc;
     w.hidden = NO;
+    gKeyWin = w;
 
-    static UIWindow *kw; static Driver *kd; static CADisplayLink *kl;
-    kw = w; kd = [Driver new];
+    static Driver *kd; static CADisplayLink *kl;
+    kd = [Driver new];
     kl = [CADisplayLink displayLinkWithTarget:kd selector:@selector(tick:)];
     kl.preferredFramesPerSecond = 60;
     [kl addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
