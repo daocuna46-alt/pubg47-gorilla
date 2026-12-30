@@ -3,7 +3,6 @@
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
 #import <mach/mach.h>
-#import <mach/mach_vm.h>
 #import <mach-o/dyld.h>
 #import <mach-o/loader.h>
 #import <objc/runtime.h>
@@ -11,6 +10,24 @@
 #import <math.h>
 #import <string.h>
 #import <dispatch/dispatch.h>
+
+// SDK công khai không ship mach/mach_vm.h -> tự khai báo 3 hàm vm_* cần dùng
+extern "C" {
+kern_return_t vm_read_overwrite(vm_map_t target_task, vm_address_t address, vm_size_t size,
+                                vm_address_t data, vm_size_t *outsize);
+kern_return_t vm_write(vm_map_t target_task, vm_address_t address, vm_address_t data, vm_size_t dataCnt);
+kern_return_t vm_protect(vm_map_t target_task, vm_address_t address, vm_size_t size,
+                         boolean_t set_maximum, vm_prot_t new_protection);
+}
+#ifndef VM_PROT_READ
+#define VM_PROT_READ 1
+#endif
+#ifndef VM_PROT_WRITE
+#define VM_PROT_WRITE 2
+#endif
+#ifndef VM_PROT_COPY
+#define VM_PROT_COPY 0x10
+#endif
 
 // ===================== OFFSET 4.7 (từ SDK) =====================
 // UWorld
