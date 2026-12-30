@@ -11,14 +11,7 @@
 #import <string.h>
 #import <dispatch/dispatch.h>
 
-// SDK công khai không ship mach/mach_vm.h -> tự khai báo 3 hàm vm_* cần dùng
-extern "C" {
-kern_return_t vm_read_overwrite(vm_map_t target_task, vm_address_t address, vm_size_t size,
-                                vm_address_t data, vm_size_t *outsize);
-kern_return_t vm_write(vm_map_t target_task, vm_address_t address, vm_address_t data, vm_size_t dataCnt);
-kern_return_t vm_protect(vm_map_t target_task, vm_address_t address, vm_size_t size,
-                         boolean_t set_maximum, vm_prot_t new_protection);
-}
+// vm_read_overwrite / vm_write / vm_protect đã có trong mach/vm_map.h (mach.h kéo vào)
 #ifndef VM_PROT_READ
 #define VM_PROT_READ 1
 #endif
