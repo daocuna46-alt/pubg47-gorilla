@@ -419,6 +419,16 @@ static UIView *buildPanel(CGFloat W) {
 
 static __weak EspView *gEspView;
 
+// Trong suốt thật sự: cửa sổ không được tự ăn touch ngoài vùng G/panel.
+@interface PassWindow : UIWindow
+@end
+@implementation PassWindow
+- (UIView *)hitTest:(CGPoint)p withEvent:(UIEvent *)e {
+    UIView *v = [super hitTest:p withEvent:e];
+    return (v == self) ? nil : v;
+}
+@end
+
 @interface Driver : NSObject
 @end
 @implementation Driver
@@ -439,7 +449,7 @@ static __weak EspView *gEspView;
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [self go]; });
         return;
     }
-    UIWindow *w = [[UIWindow alloc] initWithWindowScene:sc];
+    UIWindow *w = [[PassWindow alloc] initWithWindowScene:sc];
     w.frame = sc.coordinateSpace.bounds;
     w.windowLevel = kTopLevel;
     w.backgroundColor = UIColor.clearColor;
